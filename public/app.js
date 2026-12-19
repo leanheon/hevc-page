@@ -111,7 +111,35 @@ function login(){
  $('form').onsubmit=async e=>{e.preventDefault();try{await api('login',{password:e.currentTarget.elements.password.value});route()}catch(err){$('output').textContent=err.message}}
 }
 function desk(rows){
- main.innerHTML=heading('Studio','글 관리')+'<div class="actions"><a class="primary" href="#/write">+ 새 글</a><button id="logout">로그아웃</button></div>'+rows.map(p=>`<a class="row" href="#/write/${p.id}"><small>${p.live?p.pending?'게시 중 · 수정 초안':'게시 중':'초안'}　/　${p.category}</small>${esc(p.title||'제목 없음')} ↗</a>`).join('')
+ main.innerHTML=heading('Studio','글 관리')+'<div class="actions"><a class="primary" href="#/write">+ 새 글</a><button id="change" aria-expanded="false" aria-controls="credentials">비밀번호 변경</button><button id="logout">로그아웃</button></div>'+rows.map(p=>`<a class="row" href="#/write/${p.id}"><small>${p.live?p.pending?'게시 중 · 수정 초안':'게시 중':'초안'}　/　${p.category}</small>${esc(p.title||'제목 없음')} ↗</a>`).join('')
+ $('.actions').insertAdjacentHTML('afterend',`<form class="login" id="credentials" method="post" hidden>
+  <label>현재 비밀번호<input name="password" type="password" inputmode="numeric" maxlength="16" required autocomplete="current-password"></label>
+  <label>새 비밀번호 · 숫자 12자리<input name="newPassword" type="password" inputmode="numeric" maxlength="16" required autocomplete="new-password"></label>
+  <label>새 비밀번호 확인<input name="confirmPassword" type="password" inputmode="numeric" maxlength="16" required autocomplete="new-password"></label>
+  <p>저장하면 다른 기기와 브라우저에서 로그아웃됩니다.</p>
+  <button class="primary">비밀번호 저장</button>
+ </form><output id="changeResult" role="status"></output>`)
+ const form=$('#credentials'),toggle=$('#change'),result=$('#changeResult')
+ function showForm(open){
+  form.reset()
+  form.hidden=!open
+  toggle.setAttribute('aria-expanded',String(open))
+  result.textContent=''
+  if(open)form.elements.password.focus()
+ }
+ toggle.onclick=()=>showForm(form.hidden)
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const save=form.querySelector('button')
+  save.disabled=toggle.disabled=true
+  result.textContent='저장 중…'
+  try{
+   await api('password',Object.fromEntries(new FormData(form)))
+   showForm(false)
+   result.textContent='비밀번호를 변경했습니다. 다음 로그인부터 새 비밀번호를 사용하세요.'
+  }catch(err){result.textContent=err.message}
+  finally{save.disabled=toggle.disabled=false}
+ }
  $('#logout').onclick=async()=>{await api('logout',{});location.hash='/'}
 }
 onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}}

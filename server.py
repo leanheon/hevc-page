@@ -29,21 +29,24 @@ def setup_password(reset=False):
     print('작성자 비밀번호 (이번에만 표시됩니다. 안전하게 보관하세요.)',flush=True)
     print(' '.join(password[i:i+4] for i in range(0,12,4)),flush=True)
 
+def digits(value):
+    return value.replace(' ','').replace('-','') if isinstance(value,str) else ''
+
 def authenticate(value):
-    with login_lock:
-        now = time.monotonic()
-        failures[:] = [t for t in failures if now-t < 60]
-        if len(failures) >= 5:
-            return 429
-        password = value.replace(' ','').replace('-','') if isinstance(value,str) else ''
-        if re.fullmatch('[0-9]{12}',password):
-            with sqlite3.connect(db) as c:
-                row = c.execute('SELECT salt,verifier FROM owner WHERE id=1').fetchone()
-            if row and secrets.compare_digest(digest(password,row[0]),row[1]):
-                failures.clear()
-                return 200
-        failures.append(now)
-        return 403
+    # Caller holds login_lock through session creation or password replacement.
+    now = time.monotonic()
+    failures[:] = [t for t in failures if now-t < 60]
+    if len(failures) >= 5:
+        return 429
+    password = digits(value)
+    if re.fullmatch('[0-9]{12}',password):
+        with sqlite3.connect(db) as c:
+            row = c.execute('SELECT salt,verifier FROM owner WHERE id=1').fetchone()
+        if row and secrets.compare_digest(digest(password,row[0]),row[1]):
+            failures.clear()
+            return 200
+    failures.append(now)
+    return 403
 
 categories = ['tech','culture','life','thoughts']
 
@@ -213,21 +216,40 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200,f.read_bytes(),{'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.webp':'image/webp','.woff2':'font/woff2'}[f.suffix])
         self.respond(404,{})
 
+    def credentials(self,x):
+        changing=self.path=='/password'
+        with login_lock:
+            if changing and not self.author():
+                return 403,dict(error='작성자 로그인이 필요합니다.')
+            status=authenticate(x.get('password'))
+            if status!=200:
+                return status,dict(error='잠시 후 다시 시도하세요. 1분에 5회까지 가능합니다.' if status==429 else '현재 비밀번호를 확인하세요.')
+            if changing:
+                new=digits(x.get('newPassword'))
+                if not re.fullmatch('[0-9]{12}',new):
+                    return 400,dict(error='새 비밀번호는 숫자 12자리로 입력하세요.')
+                if new!=digits(x.get('confirmPassword')):
+                    return 400,dict(error='새 비밀번호가 서로 다릅니다.')
+                if new==digits(x['password']):
+                    return 400,dict(error='현재와 다른 비밀번호를 입력하세요.')
+                salt=secrets.token_bytes(16)
+                with sqlite3.connect(db) as c:
+                    c.execute('UPDATE owner SET salt=?,verifier=? WHERE id=1',(salt,digest(new,salt)))
+                sessions.clear()
+            sessions.pop(self.cookie(),None)
+            self.token=secrets.token_urlsafe()
+            sessions[self.token]=time.time()+43200
+            return 200,{}
+
     def do_POST(self):
         if not self.valid() or self.headers.get('Origin')!='http://'+self.headers['Host'] or self.headers.get('Content-Type')!='application/json':
             return self.respond(403,{})
         try:
             n=int(self.headers['Content-Length'])
-            if not 0<n<=(22000000 if self.path=='/upload' else 1024 if self.path=='/login' else 5000000):raise ValueError()
+            if not 0<n<=(22000000 if self.path=='/upload' else 1024 if self.path in ('/login','/password') else 5000000):raise ValueError()
             x=json.loads(self.rfile.read(n))
-            if self.path=='/login':
-                status=authenticate(x.get('password'))
-                if status!=200:
-                    return self.respond(status,dict(error='잠시 후 다시 시도하세요. 1분에 5회까지 가능합니다.' if status==429 else '작성자 비밀번호를 확인하세요.'))
-                sessions.pop(self.cookie(),None)
-                self.token=secrets.token_urlsafe()
-                sessions[self.token]=time.time()+43200
-                return self.respond(200,{})
+            if self.path in ('/login','/password'):
+                return self.respond(*self.credentials(x))
             if not self.author():return self.respond(403,dict(error='작성자 로그인이 필요합니다.'))
             if self.path=='/upload':
                 with sqlite3.connect(db) as c:
