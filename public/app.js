@@ -48,7 +48,7 @@ function motion(){
 }
 let stop
 function home(){
- const featured=posts.filter(p=>p.featured),latest=posts.filter(p=>!p.featured)
+ const featured=posts.filter(p=>p.featured),latest=posts.slice(0,3)
  main.innerHTML=`<div class="stage"><section class="hero"><div class="art"><img class="ink" src="${img('a/ink0.webp')}" alt="HEVC.PAGE"><svg class="ink press" viewBox="0 0 864 608" preserveAspectRatio="none" role="img" aria-label="HEVC.PAGE / Blog Archive / Est. 2026 / 記録" fill="#ffebd7">
  <g font-family="Cond,sans-serif" letter-spacing=".65">
  <text x="751" y="45" font-size="12">HEVC.PAGE /<tspan x="751" dy="15">BLOG ARCHIVE</tspan></text>
@@ -72,7 +72,7 @@ function home(){
  <path stroke="#181211" stroke-width="25" stroke-dasharray="1 3 2 2 4 2 1 1 1 5 3 1" d="M822.5 446v86"/>
 </svg>
 <img id="portrait" src="${img('a/0.webp')}" alt="" ></div><div class="feature"><div id="story" aria-live="polite"></div><div id="dots"></div></div></section></div>${sections()}
- <section class="latest"><a href="#/posts" class="label"><b>Latest<br>Posts</b>VIEW ALL POSTS　→</a>${latest.length?grid(latest.slice(0,3)):'<p class="empty">최근 일반 글이 없습니다. <a href="#/posts">전체 글 보기 ↗</a></p>'}</section>
+ <section class="latest"><a href="#/posts" class="label"><b>Latest<br>Posts</b>VIEW ALL POSTS　→</a>${latest.length?grid(latest):'<p class="empty">게시된 글이 없습니다. <a href="#/posts">전체 글 보기 ↗</a></p>'}</section>
  <a class="banner" href="#/archive"><b>Archive</b><span>ALL POSTS,<br>IN ONE PLACE.<br><br>BROWSE ARCHIVE ↗</span></a>`
  const stage=$(".stage"),pin=document.createElement("div")
  pin.className="pin";pin.append($(".hero"),$(".sections"),$(".latest"),$(".banner"));stage.append(pin)
