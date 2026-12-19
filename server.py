@@ -1,5 +1,5 @@
 """Local-only personal journal. Python 3.10+ with Pillow."""
-import base64, json, os, re, secrets, sqlite3, time, webbrowser
+import sys, threading, base64, json, os, re, secrets, sqlite3, time, webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -9,7 +9,42 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'public'
 HOST = '127.0.0.1'
 sessions = {}
-code = secrets.token_hex(8)
+login_lock = threading.Lock()
+failures = []
+
+def digest(password,salt):
+    return hashlib.pbkdf2_hmac('sha256',password.encode('ascii'),salt,600000)
+
+def setup_password(reset=False):
+    with sqlite3.connect(db) as c:
+        c.execute('BEGIN IMMEDIATE')
+        c.execute('CREATE TABLE IF NOT EXISTS owner(id INTEGER PRIMARY KEY CHECK(id=1), salt BLOB NOT NULL, verifier BLOB NOT NULL)')
+        if not reset and c.execute('SELECT 1 FROM owner').fetchone():
+            return
+        if not sys.stdout.isatty():
+            raise SystemExit('처음 실행하거나 비밀번호를 재발급할 때는 터미널에서 직접 시작하세요.')
+        password = ''.join(secrets.choice('0123456789') for _ in range(12))
+        salt = secrets.token_bytes(16)
+        c.execute('INSERT OR REPLACE INTO owner VALUES (1,?,?)',(salt,digest(password,salt)))
+    print('작성자 비밀번호 (이번에만 표시됩니다. 안전하게 보관하세요.)',flush=True)
+    print(' '.join(password[i:i+4] for i in range(0,12,4)),flush=True)
+
+def authenticate(value):
+    with login_lock:
+        now = time.monotonic()
+        failures[:] = [t for t in failures if now-t < 60]
+        if len(failures) >= 5:
+            return 429
+        password = value.replace(' ','').replace('-','') if isinstance(value,str) else ''
+        if re.fullmatch('[0-9]{12}',password):
+            with sqlite3.connect(db) as c:
+                row = c.execute('SELECT salt,verifier FROM owner WHERE id=1').fetchone()
+            if row and secrets.compare_digest(digest(password,row[0]),row[1]):
+                failures.clear()
+                return 200
+        failures.append(now)
+        return 403
+
 categories = ['tech','culture','life','thoughts']
 
 def read_post(raw):
@@ -183,13 +218,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(403,{})
         try:
             n=int(self.headers['Content-Length'])
-            if not 0<n<=(22000000 if self.path=='/upload' else 5000000):raise ValueError()
+            if not 0<n<=(22000000 if self.path=='/upload' else 1024 if self.path=='/login' else 5000000):raise ValueError()
             x=json.loads(self.rfile.read(n))
-            if self.path=='/login' and secrets.compare_digest(x['code'].strip(),code):
+            if self.path=='/login':
+                status=authenticate(x.get('password'))
+                if status!=200:
+                    return self.respond(status,dict(error='잠시 후 다시 시도하세요. 1분에 5회까지 가능합니다.' if status==429 else '작성자 비밀번호를 확인하세요.'))
+                sessions.pop(self.cookie(),None)
                 self.token=secrets.token_urlsafe()
                 sessions[self.token]=time.time()+43200
                 return self.respond(200,{})
-            if not self.author():return self.respond(403,dict(error='시작 창의 작성자 코드를 확인하세요.'))
+            if not self.author():return self.respond(403,dict(error='작성자 로그인이 필요합니다.'))
             if self.path=='/upload':
                 with sqlite3.connect(db) as c:
                     key=store(c,base64.b64decode(x['raw'],validate=True),x.get('parent') or None,x.get('cfg'))
@@ -211,7 +250,8 @@ if __name__=='__main__':
     init(ROOT/'data')
     http=ThreadingHTTPServer((HOST,8765),Handler)
     url=f'http://{HOST}:8765/'
-    print(url,'\n작성자 코드 / Author code:',code,flush=True)
+    setup_password(sys.argv[1:]==['--reset-password'])
+    print(url,flush=True)
     webbrowser.open(url)
     try:http.serve_forever()
     except KeyboardInterrupt:pass

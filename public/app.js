@@ -79,7 +79,7 @@ function home(){
  portrait.onerror=()=>{portrait.onerror=null;portrait.src=img('a/061908.webp')}
  function show(i){
   const p=featured[i]
-  $('#story').innerHTML=p?`<a href="#/post/${p.id}"><i>${num(i)}</i>　/　<small>FEATURED</small><h2>${esc(p.title)}</h2>${esc(p.sub)}<u>READ ARTICLE　↗</u></a>`:`<a href="${posts.length?'#/posts':'#/write'}"><small>HEVC / JOURNAL</small><h2>Personal<br>Notes</h2><u>${posts.length?'전체 글 보기':'첫 글 쓰기'} ↗</u></a>`
+  $('#story').innerHTML=p?`<a href="#/post/${p.id}"><i>${num(i)}</i>　/　<small>FEATURED</small><h2>${esc(p.title)}</h2>${esc(p.sub)}<u>READ ARTICLE　↗</u></a>`:`<a href="${posts.length||!author?'#/posts':'#/write'}"><small>HEVC / JOURNAL</small><h2>Personal<br>Notes</h2><u>${posts.length||!author?'전체 글 보기':'첫 글 쓰기'} ↗</u></a>`
   document.querySelectorAll('#dots button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
  }
  featured.forEach((p,j)=>{const b=document.createElement('button');b.ariaLabel=p.title;b.onclick=()=>show(j);$('#dots').append(b)})
@@ -102,8 +102,8 @@ function search(){
  q.oninput();q.focus()
 }
 function login(){
- main.innerHTML=heading('Studio','AUTHOR ONLY')+'<form class="login"><label>시작 프로그램 창의 작성자 코드<input name="code" type="password" required autocomplete="off"></label><button class="primary">작성자 로그인</button><output></output></form>'
- $('form').onsubmit=async e=>{e.preventDefault();try{await api('login',{code:$('input').value});route()}catch(err){$('output').textContent=err.message}}
+ main.innerHTML=heading('Studio','AUTHOR ONLY')+'<form class="login"><label>작성자 비밀번호<input name="password" type="password" inputmode="numeric" maxlength="16" required autocomplete="current-password" placeholder="숫자 12자리"></label><button class="primary">작성자 로그인</button><output role="alert"></output></form>'
+ $('form').onsubmit=async e=>{e.preventDefault();try{await api('login',{password:e.currentTarget.elements.password.value});route()}catch(err){$('output').textContent=err.message}}
 }
 function desk(rows){
  main.innerHTML=heading('Studio','글 관리')+'<div class="actions"><a class="primary" href="#/write">+ 새 글</a><button id="logout">로그아웃</button></div>'+rows.map(p=>`<a class="row" href="#/write/${p.id}"><small>${p.live?p.pending?'게시 중 · 수정 초안':'게시 중':'초안'}　/　${p.category}</small>${esc(p.title||'제목 없음')} ↗</a>`).join('')
@@ -119,6 +119,8 @@ async function route(){
   const data=preview||await api('blog')
   if(request!==epoch)return
   ;({posts,categories,author}=data)
+  $('.write').hidden=!author
+  $('#desk').textContent=author?'관리':'작성자 로그인'
   scrollTo(0,0)
   main.className=page?'inside':''
   if(!page)home()
