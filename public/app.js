@@ -14,11 +14,11 @@ async function api(path,data){
 }
 function tags(p){return p.tags.split(', ').filter(Boolean)}
 function heading(t,s){return '<div class="intro"><h1>'+esc(t)+'</h1><span>'+esc(s)+'</span></div>'}
-function card(p,i){
+function card(p,i,latest=false){
  const over=p.overlay&&p.photo,title='<h3>'+esc(p.title)+'</h3>'
- return `<a class="card" href="#/post/${p.id}"><div class="photo${over?' layered':''}"><img src="${esc(img(p.photo||'a/moon.webp'))}" alt=""><i>${num(i)}</i>${over?title:''}</div><small>${p.category} / ${esc(tags(p)[0]||'journal')}</small>${over?'<br>':title}${esc(p.sub)}<time>${p.date.slice(0,10)}　—　${Math.max(1,Math.ceil(plain(p).length/450))} MIN READ　↗</time></a>`
+ return `<a class="card" href="#/post/${p.id}"><div class="photo${over?' layered':''}"><img src="${esc(img(p.photo||'a/moon.webp'))}" alt=""><i>${num(i)}</i>${over?title:''}</div><small>${p.category} / ${esc(tags(p)[0]||'journal')}</small>${over?'<br>':title}${esc(p.sub)}<time>${p.date.slice(0,10)}　—　${Math.max(1,Math.ceil(plain(p).length/450))} MIN READ${latest?'<span aria-hidden="true">⟶</span>':'　↗'}</time></a>`
 }
-const grid=list=>list.length?'<div class="grid">'+list.map(card).join('')+'</div>':'<p class="empty">표시할 글이 없습니다.</p>'
+const grid=(list,latest=false)=>list.length?'<div class="grid">'+list.map((p,i)=>card(p,i,latest)).join('')+'</div>':'<p class="empty">표시할 글이 없습니다.</p>'
 const sections=()=>'<div class="sections">'+categories.map((c,i)=>`<a href="#/category/${c}" style="background-image:url('${img('a/b'+i+'0.webp')}')"><span>${c}</span></a>`).join('')+'</div>'
 const frames=[]
 function motion(){
@@ -72,7 +72,11 @@ function home(){
  <path stroke="#181211" stroke-width="25" stroke-dasharray="1 3 2 2 4 2 1 1 1 5 3 1" d="M822.5 446v86"/>
 </svg>
 <img id="portrait" src="${img('a/0.webp')}" alt="" ></div><div class="feature"><div id="story" aria-live="polite"></div><div id="dots"></div></div></section></div>${sections()}
- <section class="latest"><a href="#/posts" class="label"><b>Latest<br>Posts</b>VIEW ALL POSTS　→</a>${latest.length?grid(latest):'<p class="empty">게시된 글이 없습니다. <a href="#/posts">전체 글 보기 ↗</a></p>'}</section>
+ <section class="latest"><a href="#/posts" class="label"><span class="latest-mark"><svg viewBox="0 0 180 145" preserveAspectRatio="none" aria-hidden="true" fill="#ed2118">
+ <path d="M38 102l22-17-7 3 34-19-10 3 48-20-8 6 44-15-24 11 3 1-44 17 11-2-49 22 6-5zM43 144l19-16-8 4 35-23-17 8 44-24-8 7 55-26-11 8 24-8-43 21 14-4-48 24 6-1-39 17 10-7z"/>
+ <path fill="none" stroke="#cf1711" stroke-width="1.1" d="M41 94Q88 64 168 42M60 95l59-29M47 137l69-47M62 139l99-50M95 109l83-41M113 112l52-28M54 126l22-14"/>
+ <path fill="#100e0e" d="M70 122l49-24-26 11 6-4zm35-21 39-17-25 10zM69 84l36-19-21 13z"/>
+ </svg><b>Latest<br>Posts</b></span><span class="latest-note">RECENT WRITINGS<br>FROM HEVC.PAGE</span><span class="all-link">VIEW ALL POSTS　⟶</span></a>${latest.length?grid(latest,true):'<p class="empty">게시된 글이 없습니다. <a href="#/posts">전체 글 보기 ↗</a></p>'}</section>
  <a class="banner" href="#/archive"><b>Archive</b><span>ALL POSTS,<br>IN ONE PLACE.<br><br>BROWSE ARCHIVE ↗</span></a>`
  const stage=$(".stage"),pin=document.createElement("div")
  pin.className="pin";pin.append($(".hero"),$(".sections"),$(".latest"),$(".banner"));stage.append(pin)
