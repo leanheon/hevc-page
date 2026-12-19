@@ -79,8 +79,22 @@ textarea{resize:vertical;min-height:33vh;line-height:1.8}
 .login{max-width:550px;margin:8vh auto}
 #editor{display:grid;grid-template-columns:2fr 1fr;gap:0 5%}
 #editor input[name=title],#q{font:28px Ser,KR}
-#cover{display:block;margin-top:9px;width:100%;height:160px;object-fit:cover}
-#clear{margin-bottom:15px}
+#coverBox,.layered{position:relative;display:grid;align-items:end;isolation:isolate;overflow-wrap:anywhere;color:#fff1e4}
+#coverBox{min-height:160px;margin-top:9px;background:#110f0f;border:1px solid var(--line)}
+#noCover{align-self:center;text-align:center;padding:18px;font-size:14px;line-height:1.6}
+#cover,.layered img,.over img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;z-index:-1}
+#coverText,.layered h3,.over>div{padding:36px 5% 5%;background:linear-gradient(transparent,#080606bd 34px,#080606e8);text-shadow:0 2px 6px #000}
+#coverText strong{display:block;font:26px/1.15 Ser,KR,serif}
+#coverText span{font-size:14px}
+.photo.layered{aspect-ratio:auto;min-height:150px;container-type:inline-size}
+.layered h3{margin:0;padding-top:50px;font-size:clamp(21px,8cqw,34px)}
+.layered i{font-size:24px}
+#editor aside .tools{display:grid;grid-template-columns:1.4fr repeat(3,1fr);align-items:stretch;gap:4px}
+#editor aside .tools button{margin:0;min-height:42px;padding:6px 1px;white-space:nowrap}
+.draftChoice{width:100%;flex-direction:column;align-items:start;gap:6px;text-align:left;margin:8px 0}
+.draftChoice span{font-size:14px;opacity:.8}
+.draftChoice>*{max-width:100%}
+@media(max-width:350px){#editor aside .tools{grid-template-columns:1fr 1fr}}
 .actions{grid-column:1/-1}
 dialog{background:#121010;border:1px solid var(--line);padding:4%;width:min(96%,970px)}
 dialog::backdrop{background:#000c}
@@ -130,7 +144,7 @@ dialog .intro h1{font-size:48px}
 .lab>div:first-child{background:#080707;display:grid;place-items:center}
 .lab canvas{max-width:100%;max-height:60vh}
 .lab label{margin:9px 0}.lab input[type=range]{padding:0;accent-color:var(--red);margin:4px 0}
-.over{display:grid;isolation:isolate}.over>*{grid-area:1/1}.over div{align-self:end;padding:4%;background:linear-gradient(transparent,#080606e8);text-shadow:0 2px 10px #000}.over img{z-index:-1;object-fit:cover;height:100%}
+.over{position:relative;isolation:isolate;display:grid;align-items:end;min-height:clamp(240px,55vh,540px);margin-top:14px}.over h3{margin:0}.over h1{font-size:clamp(32px,5vw,76px)}
 .prose{max-width:720px;margin:40px auto;font:18px/1.85 KR,sans-serif;white-space:pre-wrap}
 .prose p{margin:1em 0;max-width:none}.prose h2{font-size:1.65em;margin:1.8em 0 .5em}.prose blockquote{border-left:3px solid var(--red);padding-left:18px;margin:24px 0;font-style:italic}
 .prose code{padding:3px;background:#3a2926}.prose hr{border:0;border-top:1px solid var(--red);margin:40px auto;width:30%}

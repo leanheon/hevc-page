@@ -15,7 +15,8 @@ async function api(path,data){
 function tags(p){return p.tags.split(', ').filter(Boolean)}
 function heading(t,s){return '<div class="intro"><h1>'+esc(t)+'</h1><span>'+esc(s)+'</span></div>'}
 function card(p,i){
- return `<a class="card" href="#/post/${p.id}"><div class="photo"><img src="${esc(img(p.photo||'a/moon.webp'))}" alt=""><i>${num(i)}</i></div><small>${p.category} / ${esc(tags(p)[0]||'journal')}</small><h3>${esc(p.title)}</h3>${esc(p.sub)}<time>${p.date.slice(0,10)}　—　${Math.max(1,Math.ceil(plain(p).length/450))} MIN READ　↗</time></a>`
+ const over=p.overlay&&p.photo,title='<h3>'+esc(p.title)+'</h3>'
+ return `<a class="card" href="#/post/${p.id}"><div class="photo${over?' layered':''}"><img src="${esc(img(p.photo||'a/moon.webp'))}" alt=""><i>${num(i)}</i>${over?title:''}</div><small>${p.category} / ${esc(tags(p)[0]||'journal')}</small>${over?'<br>':title}${esc(p.sub)}<time>${p.date.slice(0,10)}　—　${Math.max(1,Math.ceil(plain(p).length/450))} MIN READ　↗</time></a>`
 }
 const grid=list=>list.length?'<div class="grid">'+list.map(card).join('')+'</div>':'<p class="empty">표시할 글이 없습니다.</p>'
 const sections=()=>'<div class="sections">'+categories.map((c,i)=>`<a href="#/category/${c}" style="background-image:url('${img('a/b'+i+'0.webp')}')"><span>${c}</span></a>`).join('')+'</div>'
@@ -193,23 +194,36 @@ function editor(p={}){
  <textarea aria-label="본문" name="body" maxlength="100000" placeholder="첫 문장을 써 보세요. 사진을 끌어 놓거나 붙여 넣을 수 있습니다."></textarea>
  <div class="meter"><span id="count"></span><label><input type="checkbox" name="rich" ${!p.id||p.rich?'checked':''}> 서식 적용</label></div>
  <div id="strip"></div></div>
- <aside><small>01 / COVER</small><img id="cover" alt="표지 미리보기"><div class="tools">${btn('choose','표지 파일')+btn('reuse','보관함')+btn('adjust','편집')+btn('clear','비우기')}</div>
+ <aside><small>01 / COVER</small><div id="coverBox"><img id="cover" alt="표지 미리보기" hidden><div id="coverText" hidden><strong></strong><span></span></div><span id="noCover">표지 파일이나 보관함에서 사진을 선택하세요.</span></div><div class="tools">${btn('choose','표지 파일')+btn('reuse','보관함')+btn('adjust','편집')+btn('clear','비우기')}</div>
  <label>표지 대체텍스트<input name="coverAlt" maxlength="400" value="${esc(p.coverAlt)}"></label>
  <label><input type="checkbox" name="overlay" ${p.overlay?'checked':''}> 표지 위에 제목 겹치기</label>
  <small>02 / INDEX</small><label>분류<select name="category">${categories.map(c=>`<option value="${c}" ${p.category===c?'selected':''}>${c.toUpperCase()} / ${labels[c]}</option>`).join('')}</select></label><label>태그<input name="tags" maxlength="180" value="${esc(p.tags)}" placeholder="쉼표로 구분"></label><label><input type="checkbox" name="featured" ${p.featured?'checked':''}> 홈 추천에 표시</label></aside>
- <section class="actions"><button value="draft">임시저장</button><button value="preview">넓게 미리보기</button><button class="primary" value="publish">${p.live?'수정 게시':'게시'}</button>${p.live?'<button value="withdraw">게시 취소</button>':''}</section></form>
+ <section class="actions"><button value="draft">임시저장</button>${btn('loadDraft','임시저장 불러오기')}<button value="preview">넓게 미리보기</button><button class="primary" value="publish">${p.live?'수정 게시':'게시'}</button>${p.live?'<button value="withdraw">게시 취소</button>':''}</section></form>
  <input hidden type="file" multiple accept="image/jpeg,image/png,image/webp"><dialog><button id="close">닫기 ×</button><div id="panel"></div></dialog>`
  const f=$('#editor'),el=f.elements,t=el.body,out=$('output'),file=$('[type=file]'),d=$('dialog'),panel=$('#panel')
  t.value=p.body||''
  let cover=p.photo||'',pics=p.pictures||{},busy=false,composing=false
- const data=()=>({...Object.fromEntries(new FormData(f)),id:p.id,revision:p.revision,photo:cover,pictures:pics,featured:el.featured.checked,overlay:el.overlay.checked,rich:el.rich.checked})
+ const data=()=>({...Object.fromEntries(new FormData(f)),id:p.id,revision:p.revision,photo:cover,pictures:pics,featured:el.featured.checked,overlay:!!cover&&el.overlay.checked,rich:el.rich.checked})
  const snap=()=>({body:t.value,start:t.selectionStart,end:t.selectionEnd,rich:el.rich.checked,pics,cover,alt:el.coverAlt.value})
  let stack=[snap()],pos=0
  function mark(){if(!f.isConnected)return;dirty=true;out.textContent='저장 전'}
+ function showCoverText(){
+  $('#coverText').hidden=!cover||!el.overlay.checked
+  $('#coverText strong').textContent=el.title.value.trim()||'제목을 입력하세요'
+  $('#coverText span').textContent=el.sub.value.trim()
+ }
+ el.title.oninput=el.sub.oninput=el.overlay.onchange=showCoverText
  function paint(){
   const size=Array.from(plain(data()).trim()).length
   $('#count').textContent=size+'자 · '+Math.max(1,Math.ceil(size/450))+'분 읽기'
-  $('#cover').src=img(cover||'a/moon.webp')
+  const photo=$('#cover')
+  photo.hidden=!cover
+  if(cover&&photo.getAttribute('src')!==img(cover))photo.src=img(cover)
+  if(!cover)photo.removeAttribute('src')
+  $('#noCover').hidden=!!cover
+  el.overlay.disabled=!cover
+  $('#clear').disabled=!cover
+  showCoverText()
   $('#adjust').disabled=!cover
   const ids=Array.from(t.value.matchAll(/^!photo:([a-z0-9]+)$/gm),m=>m[1]).filter(id=>Object.hasOwn(pics,id))
   $('#strip').innerHTML=ids.map((id,i)=>`<div class="slot"><img alt="" src="${esc(img(pics[id].url))}"><span>${num(i)}　${esc(pics[id].caption||pics[id].alt||'본문 사진')}</span>${['편집','위로','아래로','제거'].map((name,j)=>`<button type="button" data-line="${i}" data-id="${id}" data-op="${j}" ${j===1&&!i||j===2&&i===ids.length-1?'disabled':''}>${name}</button>`).join('')}</div>`).join('')
@@ -270,6 +284,21 @@ function editor(p={}){
   t.value=lines.join('\n');record()
  }
  $('#close').onclick=()=>d.close()
+ $('#loadDraft').onclick=()=>task(async()=>{
+  const drafts=(await api('manage')).posts.filter(row=>!row.live||row.pending)
+  if(!f.isConnected)return
+  modal(heading('Drafts','임시저장 · '+drafts.length)+(drafts.length?drafts.map(row=>
+   `<button type="button" class="row draftChoice" data-draft="${row.id}"><small>${row.live?'게시 글 수정 중':'새 글'} · ${esc(row.category)} · #${row.id}</small><strong>${esc(row.title||'제목 없음')}</strong><span>${esc(plain(row).slice(0,80))}</span></button>`
+  ).join(''):'<p>임시저장한 글이 없습니다. 편집 화면에서 임시저장을 눌러 주세요.</p>'))
+  panel.querySelectorAll('[data-draft]').forEach(button=>button.onclick=()=>{
+   if(dirty&&!confirm('저장하지 않은 변경을 버리고 선택한 초안을 불러올까요?'))return
+   dirty=false
+   d.close()
+   const next='#/write/'+button.dataset.draft
+   if(location.hash===next)route()
+   else location.hash=next
+  })
+ })
  function modal(html){panel.innerHTML=html;d.showModal();d.scrollTop=0}
 
 
