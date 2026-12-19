@@ -203,6 +203,7 @@ img.ink{clip-path:polygon(0 0,85% 0,85% 21%,91% 21%,91% 35%,0 35%)}
 #story h2,.card h3,article h1,.prose h2,#coverText strong,#editor input[name=title],#q{
  font-family:GraceSerif,Ser,KR,serif;font-weight:700;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere;line-height:1.17
 }
+#story h2{padding-top:.18em;margin-top:0}
 #story,.card,article h3,.row,#coverText span{font-family:GowunTitle,KR,monospace}
 .card small,.card time,.row small,#story small{font-family:KR,monospace}
 .latest .card h3{line-height:1.19}
